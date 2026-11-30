@@ -109,6 +109,12 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         return repairOrderMapper.selectOne(wrapper);
     }
 
+    /**
+     * 查询待接单报修单列表
+     * @param pageNum 页码
+     * @param pageSize 每页数量
+     * @return PageInfo<PendingRepairOrderVO> 待接单报修单分页列表
+     */
     @Override
     public PageInfo<PendingRepairOrderVO> getPendingOrders(int pageNum, int pageSize) {
         if (pageNum < 1 || pageSize < 1 || pageSize > 100) {
@@ -140,8 +146,12 @@ public class RepairOrderServiceImpl implements RepairOrderService {
         repairOrder.setWorkerId(workerId);
         repairOrder.setStatus(RepairOrderStatus.ACCEPTED.name());
         repairOrder.setAcceptTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
+        int count = repairOrderMapper.workerOrderCount(workerId);
+        if (count >= 10) {
+            throw new BusinessException(409, "维修工当前处理的工单数量已达上限");
+        }
         if (repairOrderMapper.dispatchOrder(repairOrder) != 1) {
-            throw new BusinessException(409, "工单已被接取或已退出待接单列表");
+            throw new BusinessException(409, "工单已被接取或已退出待接单列表"); 
         }
         logTransition(repairOrder, RepairOrderStatus.PENDING_DISPATCH, workerId, "维修工接单");
         return repairOrder;

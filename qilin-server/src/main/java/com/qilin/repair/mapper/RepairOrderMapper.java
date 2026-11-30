@@ -1,6 +1,7 @@
 package com.qilin.repair.mapper;
 
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
@@ -29,6 +30,11 @@ public interface RepairOrderMapper extends BaseMapper<RepairOrder>{
         """)
     int dispatchOrder(RepairOrder repairOrder);
 
+    /**
+     * 维修工开始维修，更改工单状态为处理中
+     * @param repairOrder 工单对象，包含id和workerId
+     * @return int 受影响的行数
+     */
     @Update("""
         UPDATE biz_repair_order
         SET status = 'PROCESSING'
@@ -39,6 +45,11 @@ public interface RepairOrderMapper extends BaseMapper<RepairOrder>{
         """)
     int startOrder(RepairOrder repairOrder);
 
+    /**
+     * 维修工完成处理，更改工单状态为已完成，并设置完成时间
+     * @param repairOrder 工单对象，包含id和workerId
+     * @return int 受影响的行数
+     */
     @Update("""
         UPDATE biz_repair_order
         SET status = 'FINISHORDER',
@@ -49,4 +60,18 @@ public interface RepairOrderMapper extends BaseMapper<RepairOrder>{
         AND deleted = 0
         """)
     int finishOrder(RepairOrder repairOrder);
+
+    /**
+     * 查询维修工当前正在处理的工单数量
+     * @param workerId 维修工ID
+     * @return int 当前正在处理的工单数量
+     */
+    @Select ("""
+        SELECT COUNT(*)
+        FROM biz_repair_order
+        WHERE worker_id = #{workerId}
+        AND status IN ('ACCEPTED', 'PROCESSING')
+        AND deleted = 0
+        """)
+    int workerOrderCount(Long workerId);
 }
