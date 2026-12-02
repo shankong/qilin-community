@@ -80,6 +80,11 @@ public class RepairOrder implements Serializable {
     private Integer score;
 
     /**
+     * 业主评价内容
+     */
+    private String evaluateComment;
+
+    /**
      * 乐观锁版本号
      */
     @Version

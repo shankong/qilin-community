@@ -20,6 +20,7 @@ CREATE TABLE `biz_repair_order` (
   `accept_time` DATETIME NULL COMMENT '接单时间',
   `finish_time` DATETIME NULL COMMENT '完成时间',
   `score` INT NULL COMMENT '评分 1-5',
+  `evaluate_comment` VARCHAR(500) NULL COMMENT '业主评价内容',
   `version` INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP COMMENT '创建时间',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP COMMENT '更新时间',

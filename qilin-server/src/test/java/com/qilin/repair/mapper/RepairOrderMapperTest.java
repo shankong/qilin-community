@@ -34,7 +34,7 @@ public class RepairOrderMapperTest {
 
     @Test
     @Transactional
-    void pendingOrderCanBeAcceptedStartedAndFinishedByItsWorker() {
+    void pendingOrderCanBeAcceptedStartedFinishedAndEvaluated() {
         RepairOrder order = insertPendingOrder(0, LocalDateTime.of(2099, 1, 1, 0, 0));
         insertPendingOrder(1, LocalDateTime.of(2099, 1, 2, 0, 0));
         Long id = order.getId();
@@ -49,20 +49,29 @@ public class RepairOrderMapperTest {
         assertEquals(409, assertThrows(BusinessException.class,
                 () -> orders.acceptOrder(id, 101L)).getCode());
         assertEquals(409, assertThrows(BusinessException.class,
-                () -> orders.finishOrder(id, workerId)).getCode());
+                () -> orders.finishOrder(id, workerId, null)).getCode());
         LocalDateTime acceptedAt = repairOrderMapper.selectById(id).getAcceptTime();
 
         assertEquals("PROCESSING", orders.startOrder(id, workerId).getStatus());
-        assertEquals("FINISHORDER", orders.finishOrder(id, workerId).getStatus());
+        assertEquals("FINISHORDER", orders.finishOrder(id, workerId, "已处理").getStatus());
 
         RepairOrder finished = repairOrderMapper.selectById(id);
         assertEquals("FINISHORDER", finished.getStatus());
         assertEquals(workerId, finished.getWorkerId());
         assertEquals(acceptedAt, finished.getAcceptTime());
         assertNotNull(finished.getFinishTime());
+
+        assertEquals("EVALUATED", orders.confirmOrder(id, 1L, 5, "修得很好").getStatus());
+        RepairOrder evaluated = repairOrderMapper.selectById(id);
+        assertEquals("EVALUATED", evaluated.getStatus());
+        assertEquals(5, evaluated.getScore());
+        assertEquals("修得很好", evaluated.getEvaluateComment());
+        assertEquals(409, assertThrows(BusinessException.class,
+                () -> orders.confirmOrder(id, 1L, 4, null)).getCode());
+
         List<RepairOrderLog> history = logs.selectList(new QueryWrapper<RepairOrderLog>()
                 .eq("order_id", id).orderByAsc("id"));
-        assertEquals(List.of("ACCEPTED", "PROCESSING", "FINISHORDER"),
+        assertEquals(List.of("ACCEPTED", "PROCESSING", "FINISHORDER", "EVALUATED"),
                 history.stream().map(RepairOrderLog::getToStatus).toList());
     }
 

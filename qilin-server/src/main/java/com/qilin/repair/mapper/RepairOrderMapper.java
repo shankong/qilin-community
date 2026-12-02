@@ -62,6 +62,23 @@ public interface RepairOrderMapper extends BaseMapper<RepairOrder>{
     int finishOrder(RepairOrder repairOrder);
 
     /**
+     * 业主评价，仅维修完成的工单可评价，同时写入评分和评价内容
+     * @param repairOrder 工单对象，包含id、ownerId、score、evaluateComment
+     * @return int 受影响的行数
+     */
+    @Update("""
+        UPDATE biz_repair_order
+        SET status = 'EVALUATED',
+            score = #{score},
+            evaluate_comment = #{evaluateComment,jdbcType=VARCHAR}
+        WHERE id = #{id}
+        AND owner_id = #{ownerId}
+        AND status = 'FINISHORDER'
+        AND deleted = 0
+        """)
+    int evaluateOrder(RepairOrder repairOrder);
+
+    /**
      * 查询维修工当前正在处理的工单数量
      * @param workerId 维修工ID
      * @return int 当前正在处理的工单数量
@@ -74,4 +91,19 @@ public interface RepairOrderMapper extends BaseMapper<RepairOrder>{
         AND deleted = 0
         """)
     int workerOrderCount(Long workerId);
+
+    /**
+     * 锁定维修工记录，确保维修工是活跃状态
+     * @param workerId 维修工ID
+     * @return Long 锁定的维修工ID，如果没有锁定到则返回null
+     */
+    @Select("""
+        SELECT id
+        FROM biz_repair_worker
+        WHERE user_id = #{workerId}
+        AND status = 'ACTIVE'
+        AND deleted = 0
+        FOR UPDATE
+        """)
+    Long lockActiveWorker(Long workerId);
 }

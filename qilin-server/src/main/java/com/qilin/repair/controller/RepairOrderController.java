@@ -154,9 +154,35 @@ public class RepairOrderController {
     @PutMapping("/{id}/finish")
     public Result<DispatchRepairOrderResultVO> finishOrder(
         @PathVariable Long id,
+        @RequestParam(name = "comment", required = false) String comment,
         Authentication authentication) {
         Long workerId = (Long) authentication.getPrincipal();
-        RepairOrder order = repairOrderService.finishOrder(id, workerId);
+        RepairOrder order = repairOrderService.finishOrder(id, workerId, comment);
+        return Result.success(new DispatchRepairOrderResultVO(
+            order.getId(),
+            order.getOrderNo(),
+            order.getStatus(),
+            order.getWorkerId()
+        ));
+    }
+    /**
+     * 业主确认，完成评价
+     * 只有拥有OWNER角色的用户才能确认报修单并完成评价
+     * @param id 报修单ID
+     * @param score 评分
+     * @param comment 评价内容
+     * @param authentication 当前用户的认证信息
+     * @return 返回确认后的报修单对象
+     */
+    @PreAuthorize("hasRole('OWNER')")
+    @PutMapping("/{id}/evaluate")
+    public Result<DispatchRepairOrderResultVO> confirmOrder(
+        @PathVariable Long id,
+        @RequestParam(name = "score") Integer score,
+        @RequestParam(name = "comment", required = false) String comment,
+        Authentication authentication) {
+        Long ownerId = (Long) authentication.getPrincipal();
+        RepairOrder order = repairOrderService.confirmOrder(id, ownerId, score, comment);
         return Result.success(new DispatchRepairOrderResultVO(
             order.getId(),
             order.getOrderNo(),

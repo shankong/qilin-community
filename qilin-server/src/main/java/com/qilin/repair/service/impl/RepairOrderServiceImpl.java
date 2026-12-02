@@ -142,14 +142,22 @@ public class RepairOrderServiceImpl implements RepairOrderService {
     @Override
     @Transactional
     public RepairOrder acceptOrder(Long orderId, Long workerId) {
+        if(repairOrderMapper.lockActiveWorker(workerId) == null){
+            throw new BusinessException(403, "维修工档案不存在或已停用");
+        }
+
         RepairOrder repairOrder = requireOrder(orderId);
-        repairOrder.setWorkerId(workerId);
-        repairOrder.setStatus(RepairOrderStatus.ACCEPTED.name());
-        repairOrder.setAcceptTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
         int count = repairOrderMapper.workerOrderCount(workerId);
+
         if (count >= 10) {
             throw new BusinessException(409, "维修工当前处理的工单数量已达上限");
         }
+        
+        repairOrder.setWorkerId(workerId);
+        repairOrder.setStatus(RepairOrderStatus.ACCEPTED.name());
+        repairOrder.setAcceptTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
+        
+        
         if (repairOrderMapper.dispatchOrder(repairOrder) != 1) {
             throw new BusinessException(409, "工单已被接取或已退出待接单列表"); 
         }
@@ -183,14 +191,51 @@ public class RepairOrderServiceImpl implements RepairOrderService {
      */
     @Override
     @Transactional
-    public RepairOrder finishOrder(Long orderId, Long workerId) {
+    public RepairOrder finishOrder(Long orderId, Long workerId, String comment) {
         RepairOrder repairOrder = requireAssignedOrder(orderId, workerId);
         repairOrder.setFinishTime(LocalDateTime.now(ZoneId.of("Asia/Shanghai")));
         if (repairOrderMapper.finishOrder(repairOrder) != 1) {
             throw new BusinessException(409, "只有维修中的工单可以报完工");
         }
         repairOrder.setStatus(RepairOrderStatus.FINISHORDER.name());
-        logTransition(repairOrder, RepairOrderStatus.PROCESSING, workerId, "维修已完成");
+
+        String remark = comment == null || comment.isBlank() ? "维修已完成" : comment;
+        // 日志备注字段长度为 500，超长内容截断，避免完工报错
+        logTransition(repairOrder, RepairOrderStatus.PROCESSING, workerId,
+                remark.length() > 500 ? remark.substring(0, 500) : remark);
+        return repairOrder;
+    }
+
+    /**
+     * 业主确认，完成评价
+     * @param orderId 报修单ID
+     * @param ownerId 业主ID
+     * @param score 评分
+     * @param comment 评价内容
+     * @return RepairOrder 确认后的报修单对象
+     */
+    @Override
+    @Transactional
+    public RepairOrder confirmOrder(Long orderId, Long ownerId, Integer score, String comment) {
+        if (score == null || score < 1 || score > 5) {
+            throw new BusinessException(400, "评分须为 1 到 5");
+        }
+        if (comment != null && comment.length() > 500) {
+            throw new BusinessException(400, "评价内容最多 500 字");
+        }
+        RepairOrder repairOrder = requireOrder(orderId);
+        if (!ownerId.equals(repairOrder.getOwnerId())) {
+            throw new BusinessException(403, "只有报修单的业主可以确认");
+        }
+        repairOrder.setScore(score);
+        repairOrder.setEvaluateComment(comment);
+        if (repairOrderMapper.evaluateOrder(repairOrder) != 1) {
+            throw new BusinessException(409, "只有维修完成的工单可以评价");
+        }
+        repairOrder.setStatus(RepairOrderStatus.EVALUATED.name());
+
+        logTransition(repairOrder, RepairOrderStatus.FINISHORDER, ownerId,
+                "业主确认完成，评分：" + score);
         return repairOrder;
     }
 

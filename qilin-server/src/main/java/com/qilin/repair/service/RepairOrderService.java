@@ -17,5 +17,7 @@ public interface RepairOrderService {
     RepairOrder acceptOrder(Long orderId, Long workerId);
     RepairOrder startOrder(Long orderId, Long workerId);
     // 维修工完成处理
-    RepairOrder finishOrder(Long orderId, Long workerId);
+    RepairOrder finishOrder(Long orderId, Long workerId, String comment);
+    // 业主确认，完成评价
+    RepairOrder confirmOrder(Long orderId, Long ownerId, Integer score, String comment);
 }
